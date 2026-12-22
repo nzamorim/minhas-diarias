@@ -114,13 +114,8 @@ details.legenda{margin-top:16px;font-size:.75rem}
 details.legenda summary{cursor:pointer;font-weight:600}
 details.legenda ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
 #toastCopy{position:fixed;bottom:max(80px,calc(env(safe-area-inset-bottom,24px) + 60px));left:50%;transform:translateX(-50%);background:#14262b;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;z-index:1200;font-size:.85rem;max-width:90vw;text-align:center;white-space:pre-wrap}
-@media print{
-  body *{visibility:hidden}
-  #reciboPrint,#reciboPrint *{visibility:visible}
-  #reciboPrint{position:absolute;left:0;top:0;width:100%;padding:0;margin:0;background:#fff;color:#000}
-  #reciboPrint table{font-size:12px;border-color:#999}
-  #reciboPrint th{background:#eee;color:#000}
-  .no-print{display:none !important}
+@media (max-width:600px){
+  #cal button{padding:14px 0;font-size:1.05rem}
 }
 
 /* Polimento: transições suaves */
@@ -170,12 +165,10 @@ button:active, .p:active, #installBtn:active, #cal button:active, .ac button:act
 <button type="button" id="backupDismissBtn">Lembrar depois</button>
 </div>
 </div>
-<section class="hero"><div class="tot"><div><div class="lab">Total do ano</div><p id="total">R$ 0,00</p></div><button type="button" id="olho" aria-label="Ocultar valores" aria-pressed="false"></button></div>
-<div id="resumo"></div></section>
 <div class="mut" id="aviso" role="status"></div>
 <section class="card"><div class="nav"><button type="button" id="ant" aria-label="Mês anterior">‹</button><h2 id="mes" style="margin:0"></h2><button type="button" id="prox" aria-label="Próximo mês">›</button></div>
 <div id="cal"></div>
-<p class="mut">Verde: livre. Amarelo: a confirmar. Vermelho: confirmado. Sublinhado: dia ocupado. Toque em um dia livre para agendar, ou em um ocupado para editar o evento.</p></section>
+</section>
 <h2>Lançar diária</h2>
 <form id="f">
 <label id="labData">Data<input type="date" id="data" required></label>
@@ -192,6 +185,8 @@ button:active, .p:active, #installBtn:active, #cal button:active, .ac button:act
 <button type="button" class="w" id="cancel" hidden>Cancelar edição</button>
 </form>
 <datalist id="clientesDL"></datalist>
+<section class="hero"><div class="tot"><div><div class="lab">Movimentações</div><p id="total">R$ 0,00</p></div><button type="button" id="olho" aria-label="Ocultar valores" aria-pressed="false"></button></div>
+<div id="resumo"></div></section>
 <h2 id="tit">Agenda</h2>
 <div class="row" style="margin-bottom:8px">
 <select id="filtroCli" style="width:auto;flex:1;max-width:220px" aria-label="Filtrar por cliente">
@@ -221,6 +216,7 @@ Enviar Diárias
 <option value="cliente-mes">Por cliente/mês</option>
 </select>
 </div>
+<div class="card" style="margin:0 0 8px"><div id="totAno"></div><div class="mut" id="cntAno"></div></div>
 <table id="bal"></table>
 <h2>Backup</h2>
 <div class="row">
@@ -233,8 +229,9 @@ Enviar Diárias
 <details class="legenda mut">
 <summary>Legenda das ações</summary>
 <ul>
-<li><b>Enviar</b> → recibo só daquela diária (WhatsApp ou PDF)</li>
-<li><b>Enviar Diárias</b> → recibo das diárias "A receber" do cliente filtrado</li>
+<li><b>Calendário</b> → Verde: livre. Amarelo: a confirmar. Vermelho: confirmado. Sublinhado: dia ocupado. Toque em um dia livre para agendar, ou em um ocupado para editar o evento.</li>
+<li><b>Enviar</b> → recibo só daquela diária (WhatsApp ou PDF); aparece quando está confirmada e a data já chegou</li>
+<li><b>Enviar Diárias</b> → recibo das diárias já realizadas, confirmadas e "A receber" do cliente filtrado</li>
 <li><b>Duplicar +1</b> → cria outra diária (mesmo dia, +1 dia ou outra data), sem vínculo com a original</li>
 <li><b>Marcar como pago</b> → só controle seu; não altera o valor</li>
 <li><b>Confirmar</b> → muda de "A confirmar" para "Confirmado"</li>
@@ -266,6 +263,7 @@ feito por <a href="https://instagram.com/nazaeventos" target="_blank" rel="noope
 <label>Cliente ou evento<input id="dupCli" autocomplete="off"></label>
 <label>Entrada<input type="time" id="dupIni"></label>
 <label>Saída<input type="time" id="dupFim"></label>
+<div class="mut due" id="dupAviso" role="alert"></div>
 <div class="acts">
 <button type="button" id="dupCancel">Cancelar</button>
 <button type="button" class="p" id="dupOk" style="width:auto;padding:8px 14px">Criar</button>
@@ -274,6 +272,8 @@ feito por <a href="https://instagram.com/nazaeventos" target="_blank" rel="noope
 </div>
 <script>
 const $=i=>document.getElementById(i),R=v=>oculto?'R$ ••••':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),N=v=>oculto?'••••':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const RR=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const M=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const KEY='diarias',KEY_DRAFT=KEY+'-draft',KEY_LAST_EXPORT=KEY+'-last-export',KEY_DISMISS=KEY+'-backup-dismissed';
 let oculto=(()=>{try{return !!localStorage.getItem(KEY+'-oculto')}catch(e){return false}})();
@@ -291,11 +291,27 @@ const addDays=(s,n)=>{const [a,m,d]=s.split('-').map(Number);const dt=new Date(a
 let ref=new Date();ref.setDate(1);
 
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(itens));return true}catch(e){$('aviso').textContent='Não foi possível salvar neste aparelho.';return false}};
-const ler=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
-function gravar(id,d){itens[id]=d;if(!local()){delete itens[id];return false}render();return true}
+const hora=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d/.test(v)?v.slice(0,5):'';
+const num=v=>Number.isFinite(+v)&&+v>0?+v:0;
+function normalizar(d){
+  if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.data)||typeof d.cli!=='string'||d.val===''||d.val==null||!Number.isFinite(+d.val)||+d.val<0)return null;
+  return{data:d.data,cli:d.cli,ini:hora(d.ini),fim:hora(d.fim),val:+d.val,jor:num(d.jor),vh:num(d.vh),pago:!!d.pago,pre:!!d.pre};
+}
+function ler(){
+  let raw=null;
+  const guardar=()=>{try{localStorage.setItem(KEY+'-corrompido-'+Date.now(),raw)}catch(e){}$('aviso').textContent='Há dados com problema neste aparelho. Uma cópia do original foi guardada.'};
+  try{
+    raw=localStorage.getItem(KEY);if(!raw)return{};
+    const todos=Object.entries(JSON.parse(raw)||{}),ok={};
+    for(const[id,d]of todos){const n=normalizar(d);if(n)ok[id]=n}
+    if(Object.keys(ok).length<todos.length)guardar();
+    return ok;
+  }catch(e){if(raw)guardar();return{}}
+}
+function gravar(id,d){const ant=itens[id];itens[id]=d;if(!local()){if(ant)itens[id]=ant;else delete itens[id];return false}render();return true}
 
 let undoData=null,undoTimer=null;
-function apagar(id){undoData={id,data:{...itens[id]}};delete itens[id];if(edit===id)limpar();local();render();showUndo()}
+function apagar(id){undoData={id,data:{...itens[id]}};delete itens[id];if(!local()){itens[id]=undoData.data;undoData=null;return}if(edit===id)limpar();render();showUndo()}
 function showUndo(){const t=$('undoToast');t.style.display='flex';clearTimeout(undoTimer);undoTimer=setTimeout(()=>{t.style.display='none';undoData=null},5000)}
 function undoDelete(){if(!undoData)return;itens[undoData.id]=undoData.data;undoData=null;clearTimeout(undoTimer);$('undoToast').style.display='none';local();render();$('aviso').textContent='Diária restaurada.';setTimeout(()=>{if($('aviso').textContent==='Diária restaurada.')$('aviso').textContent=''},2000)}
 $('undoBtn').onclick=undoDelete;
@@ -314,9 +330,9 @@ function updateBackupBanner(){const hasItems=Object.keys(itens).length>0;const l
 $('backupDismissBtn').onclick=()=>{$('backupBanner').style.display='none';try{localStorage.setItem(KEY_DISMISS,String(Date.now()))}catch(e){}};
 $('backupNowBtn').onclick=()=>$('bjson').click();
 
-function reciboTextoDiaria(id){const d=itens[id];if(!d)return'';const h=horas(d),x=extras(d);let s=`📋 Diária — ${d.cli}\n`;s+=`Data: ${br(d.data)}\n`;if(d.ini||d.fim)s+=`Horário: ${d.ini||''}${d.ini&&d.fim?'–':''}${d.fim||''}\n`;if(h)s+=`Horas: ${h.toLocaleString('pt-BR',{maximumFractionDigits:1})}h\n`;s+=`Diária: ${R(d.val)}\n`;if(x)s+=`Horas extras: ${x.toLocaleString('pt-BR',{maximumFractionDigits:2})}h (${R(x*(d.vh||0))})\n`;s+=`Total: ${R(valor(d))}\n`;s+=`Situação: ${d.pago?'Pago':'A receber'}`;return s}
-function reciboTextoGrupo(){const cli=$('filtroCli').value;const mesN=ref.getMonth()+1;let lst=Object.entries(itens).filter(([,d])=>d.data.startsWith(anoSel)&&!d.pago&&(!cli||d.cli===cli));if(!tudo)lst=lst.filter(([,d])=>+d.data.slice(5,7)===mesN);lst.sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));if(!lst.length)return'';
-let tot=0;const L=[`📋 Diárias — ${cli||'Todos'}`,''];for(const[,d]of lst){const h=horas(d),x=extras(d);let s=`${br(d.data)} · ${d.cli}`;if(d.ini&&d.fim)s+=` · ${d.ini}–${d.fim} (${h.toLocaleString('pt-BR',{maximumFractionDigits:1})}h)`;s+=` · ${R(d.val)}`;if(x)s+=` + ${x.toLocaleString('pt-BR',{maximumFractionDigits:2})}h extra (${R(x*(d.vh||0))})`;L.push(s);tot+=valor(d)}L.push('',`Total: ${R(tot)}`,`A receber: ${R(tot)}`);return L.join('\n')}
+function reciboTextoDiaria(id){const d=itens[id];if(!d)return'';const h=horas(d),x=extras(d);let s=`📋 Diária — ${d.cli}\n`;s+=`Data: ${br(d.data)}\n`;if(d.ini||d.fim)s+=`Horário: ${d.ini||''}${d.ini&&d.fim?'–':''}${d.fim||''}\n`;if(h)s+=`Horas: ${h.toLocaleString('pt-BR',{maximumFractionDigits:1})}h\n`;s+=`Diária: ${RR(d.val)}\n`;if(x)s+=`Horas extras: ${x.toLocaleString('pt-BR',{maximumFractionDigits:2})}h (${RR(x*(d.vh||0))})\n`;s+=`Total: ${RR(valor(d))}\n`;s+=`Situação: ${d.pago?'Pago':'A receber'}`;return s}
+function reciboTextoGrupo(){const cli=$('filtroCli').value;const mesN=ref.getMonth()+1;let lst=Object.entries(itens).filter(([,d])=>d.data.startsWith(anoSel)&&!d.pago&&!d.pre&&d.data<=hojeISO()&&(!cli||d.cli===cli));if(!tudo)lst=lst.filter(([,d])=>+d.data.slice(5,7)===mesN);lst.sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));if(!lst.length)return'';
+let tot=0;const L=[`📋 Diárias — ${cli||'Todos'}`,''];for(const[,d]of lst){const h=horas(d),x=extras(d);let s=`${br(d.data)} · ${d.cli}`;if(d.ini&&d.fim)s+=` · ${d.ini}–${d.fim} (${h.toLocaleString('pt-BR',{maximumFractionDigits:1})}h)`;s+=` · ${RR(d.val)}`;if(x)s+=` + ${x.toLocaleString('pt-BR',{maximumFractionDigits:2})}h extra (${RR(x*(d.vh||0))})`;L.push(s);tot+=valor(d)}L.push('',`Total: ${RR(tot)}`,`A receber: ${RR(tot)}`);return L.join('\n')}
 
 function reciboHTMLDiaria(id){
   const d=itens[id];if(!d)return'';
@@ -324,7 +340,7 @@ function reciboHTMLDiaria(id){
   const sit=d.pago?'Pago':'A receber';
   return `<div id="reciboPrint">
     <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;text-align:center">Recibo de Diária</h1>
-    <p style="margin:0 0 16px;font-size:14px;text-align:center;font-weight:600">${d.cli}</p>
+    <p style="margin:0 0 16px;font-size:14px;text-align:center;font-weight:600">${esc(d.cli)}</p>
     <table>
       <thead>
         <tr><th>Data</th><th>Cliente</th><th>Entrada</th><th>Saída</th><th>Horas</th><th>Diária</th><th>Extras</th><th>Total</th></tr>
@@ -332,19 +348,19 @@ function reciboHTMLDiaria(id){
       <tbody>
         <tr>
           <td>${br(d.data)}</td>
-          <td>${d.cli}</td>
-          <td>${d.ini||''}</td>
-          <td>${d.fim||''}</td>
+          <td>${esc(d.cli)}</td>
+          <td>${esc(d.ini)}</td>
+          <td>${esc(d.fim)}</td>
           <td>${h?h.toLocaleString('pt-BR',{maximumFractionDigits:1}):''}</td>
-          <td>${R(d.val)}</td>
-          <td>${x?R(x*(d.vh||0)):''}</td>
-          <td>${R(valor(d))}</td>
+          <td>${RR(d.val)}</td>
+          <td>${x?RR(x*(d.vh||0)):''}</td>
+          <td>${RR(valor(d))}</td>
         </tr>
       </tbody>
       <tfoot>
         <tr class="tot-row">
           <td colspan="7" style="text-align:right"><b>Total (${sit})</b></td>
-          <td><b>${R(valor(d))}</b></td>
+          <td><b>${RR(valor(d))}</b></td>
         </tr>
       </tfoot>
     </table>
@@ -354,7 +370,7 @@ function reciboHTMLDiaria(id){
 function reciboHTMLGrupo(){
   const cli=$('filtroCli').value;
   const mesN=ref.getMonth()+1;
-  let lst=Object.entries(itens).filter(([,d])=>d.data.startsWith(anoSel)&&!d.pago&&(!cli||d.cli===cli));
+  let lst=Object.entries(itens).filter(([,d])=>d.data.startsWith(anoSel)&&!d.pago&&!d.pre&&d.data<=hojeISO()&&(!cli||d.cli===cli));
   if(!tudo)lst=lst.filter(([,d])=>+d.data.slice(5,7)===mesN);
   lst.sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));
   let tot=0;
@@ -363,29 +379,29 @@ function reciboHTMLGrupo(){
     tot+=valor(d);
     return `<tr>
       <td>${br(d.data)}</td>
-      <td>${d.cli}</td>
-      <td>${d.ini||''}</td>
-      <td>${d.fim||''}</td>
+      <td>${esc(d.cli)}</td>
+      <td>${esc(d.ini)}</td>
+      <td>${esc(d.fim)}</td>
       <td>${h?h.toLocaleString('pt-BR',{maximumFractionDigits:1}):''}</td>
-      <td>${R(d.val)}</td>
-      <td>${x?R(x*(d.vh||0)):''}</td>
-      <td>${R(valor(d))}</td>
+      <td>${RR(d.val)}</td>
+      <td>${x?RR(x*(d.vh||0)):''}</td>
+      <td>${RR(valor(d))}</td>
     </tr>`;
   }).join('');
   return `<div id="reciboPrint">
     <h1 style="margin:0 0 6px;font-size:22px;font-weight:700;text-align:center">Recibo de Diárias</h1>
-    <p style="margin:0 0 16px;font-size:14px;text-align:center;font-weight:600">${cli||'Todos'}</p>
+    <p style="margin:0 0 16px;font-size:14px;text-align:center;font-weight:600">${esc(cli||'Todos')}</p>
     <table>
       <thead>
         <tr><th>Data</th><th>Cliente</th><th>Entrada</th><th>Saída</th><th>Horas</th><th>Diária</th><th>Extras</th><th>Total</th></tr>
       </thead>
       <tbody>
-        ${rows||'<tr><td colspan="8">Nenhuma diária pendente.</td></tr>'}
+        ${rows||'<tr><td colspan="8">Nenhuma diária realizada e confirmada a receber.</td></tr>'}
       </tbody>
       <tfoot>
         <tr class="tot-row">
           <td colspan="7" style="text-align:right"><b>Total a receber</b></td>
-          <td><b>${R(tot)}</b></td>
+          <td><b>${RR(tot)}</b></td>
         </tr>
       </tfoot>
     </table>
@@ -426,13 +442,13 @@ function imprimirHTML(html){
 function mostrarToast(msg){const t=$('toastCopy');t.textContent=msg;t.style.display='block';clearTimeout(mostrarToast._t);mostrarToast._t=setTimeout(()=>{t.style.display='none'},3000)}
 async function copiar(txt){try{await navigator.clipboard.writeText(txt);mostrarToast('Resumo copiado! Cole no WhatsApp.');$('aviso').textContent='Resumo copiado. Cole no WhatsApp.'}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');mostrarToast('Resumo copiado! Cole no WhatsApp.');$('aviso').textContent='Resumo copiado. Cole no WhatsApp.'}catch(_){mostrarToast('Não foi possível copiar automaticamente. O texto foi aberto em uma janela para copiar.');const w=window.open('','_blank');if(w)w.document.write('<pre style="white-space:pre-wrap;font:14px/1.4 sans-serif;padding:16px">'+txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>')}document.body.removeChild(ta)}}
 
-let dupId=null,dupDia='mesmo';
-function abrirDup(id){const d=itens[id];if(!d)return;dupId=id;dupDia='mesmo';$('dupCli').value=d.cli;$('dupIni').value=d.ini||'';$('dupFim').value=d.fim||'';$('dupOutro').value=d.data;$('dupOutroWrap').hidden=true;[...$('dupDiaOpts').children].forEach(b=>b.classList.toggle('sel',b.dataset.dia==='mesmo'));$('dupModal').style.display='grid';$('dupModal').setAttribute('aria-hidden','false')}
+let dupId=null,dupDia='mesmo',dupConf=null;
+function abrirDup(id){const d=itens[id];if(!d)return;dupId=id;dupDia='mesmo';dupConf=null;$('dupAviso').textContent='';$('dupCli').value=d.cli;$('dupIni').value=d.ini||'';$('dupFim').value=d.fim||'';$('dupOutro').value=d.data;$('dupOutroWrap').hidden=true;[...$('dupDiaOpts').children].forEach(b=>b.classList.toggle('sel',b.dataset.dia==='mesmo'));$('dupModal').style.display='grid';$('dupModal').setAttribute('aria-hidden','false')}
 function fecharDup(){$('dupModal').style.display='none';$('dupModal').setAttribute('aria-hidden','true');dupId=null}
 $('dupDiaOpts').onclick=e=>{const b=e.target.closest('button');if(!b)return;dupDia=b.dataset.dia;[...$('dupDiaOpts').children].forEach(x=>x.classList.toggle('sel',x===b));$('dupOutroWrap').hidden=dupDia!=='outro'};
 $('dupCancel').onclick=fecharDup;
 $('dupModal').onclick=e=>{if(e.target===$('dupModal'))fecharDup()};
-$('dupOk').onclick=()=>{const src=itens[dupId];if(!src)return;let data;if(dupDia==='mesmo')data=src.data;else if(dupDia==='prox')data=addDays(src.data,1);else{data=$('dupOutro').value;if(!data){$('aviso').textContent='Escolha a data.';return}}const novo={...src,data,cli:$('dupCli').value.trim()||src.cli,ini:$('dupIni').value,fim:$('dupFim').value};const id='d'+Date.now()+Math.random().toString(36).slice(2,6);if(gravar(id,novo)){fecharDup();$('aviso').textContent='Diária duplicada.';setTimeout(()=>{if($('aviso').textContent==='Diária duplicada.')$('aviso').textContent=''},2000)}};
+$('dupOk').onclick=()=>{const src=itens[dupId];if(!src)return;let data;if(dupDia==='mesmo')data=src.data;else if(dupDia==='prox')data=addDays(src.data,1);else{data=$('dupOutro').value;if(!data){$('dupAviso').textContent='Escolha a data.';return}}const novo={...src,data,cli:$('dupCli').value.trim()||src.cli,ini:$('dupIni').value,fim:$('dupFim').value};const c=conflito(novo),chave=JSON.stringify(novo);if(c&&dupConf!==chave){dupConf=chave;$('dupAviso').textContent=`Conflito com ${c[1].cli} em ${br(c[1].data)}. Toque em Criar de novo para confirmar.`;return}const id='d'+Date.now()+Math.random().toString(36).slice(2,6);if(gravar(id,novo)){fecharDup();$('aviso').textContent='Diária duplicada.';setTimeout(()=>{if($('aviso').textContent==='Diária duplicada.')$('aviso').textContent=''},2000)}};
 
 function render(){
 calendario();
@@ -444,7 +460,8 @@ const soma=l=>l.reduce((s,[,d])=>s+valor(d),0),hj=hojeISO();
 const rec=soma(doAno.filter(([,d])=>d.pago)),tot=soma(doAno),real=soma(doAno.filter(([,d])=>d.data<=hj));
 $('total').textContent=R(tot);
 $('olho').innerHTML=oculto?EYEOFF:EYE;$('olho').setAttribute('aria-pressed',oculto);$('olho').setAttribute('aria-label',oculto?'Mostrar valores':'Ocultar valores');
-$('resumo').replaceChildren(...[['Já realizado',real],['Agendado',tot-real],['Recebido',rec,'g'],['A receber',tot-rec,'a']].map(([t,v,c])=>{const s=el('div',null,'stat '+(c||''));s.append(el('span',t,'k'),el('b',R(v)));return s}),el('div',`${doAno.length} diária(s) em ${anoSel}`,'cnt'));
+$('resumo').replaceChildren(...[['Já realizado',real],['Agendado',tot-real],['Recebido',rec,'g'],['A receber',tot-rec,'a']].map(([t,v,c])=>{const s=el('div',null,'stat '+(c||''));s.append(el('span',t,'k'),el('b',R(v)));return s}));
+$('totAno').replaceChildren(`Total em ${anoSel}: `,el('b',R(tot)));$('cntAno').textContent=`${doAno.length} diária(s) em ${anoSel}`;
 const clientes=[...new Set(Object.values(itens).map(d=>d.cli))].sort();
 $('clientesDL').replaceChildren(...clientes.map(c=>new Option(c)));
 const filtroAtual=$('filtroCli').value;
@@ -462,7 +479,7 @@ const li=el('li',null,d.pago?'pg':''),top=el('div',null,'card-top'),right=el('di
 right.append(el('span',br(d.data),'card-date'));
 const envBtn=el('button',null,'env env-btn');envBtn.type='button';envBtn.innerHTML=SEND+'Enviar';
 envBtn.onclick=e=>{e.stopPropagation();document.querySelectorAll('.menu-env.open').forEach(x=>{if(x!==env)x.classList.remove('open')});env.classList.toggle('open')};
-const pop=el('div',null,'pop');const wpp=el('button','Copiar texto (WhatsApp)');wpp.type='button';wpp.onclick=()=>{env.classList.remove('open');copiar(reciboTextoDiaria(id))};const pdf=el('button','Gerar PDF');pdf.type='button';pdf.onclick=()=>{env.classList.remove('open');imprimirHTML(reciboHTMLDiaria(id))};pop.append(wpp,pdf);env.append(envBtn,pop);right.append(env);
+const pop=el('div',null,'pop');const wpp=el('button','Copiar texto (WhatsApp)');wpp.type='button';wpp.onclick=()=>{env.classList.remove('open');copiar(reciboTextoDiaria(id))};const pdf=el('button','Gerar PDF');pdf.type='button';pdf.onclick=()=>{env.classList.remove('open');imprimirHTML(reciboHTMLDiaria(id))};pop.append(wpp,pdf);env.append(envBtn,pop);if(!d.pre&&d.data<=hj)right.append(env);
 const nm=el('div',null,'nm');nm.append(el('b',d.cli));if(d.pago)nm.append(el('span','PAGO','tag'));if(d.pre)nm.append(el('span','A CONFIRMAR','tag pre'));
 top.append(nm,right);
 li.append(top);
@@ -518,17 +535,18 @@ $('hojeBtn').onclick=()=>{ref=new Date();ref.setDate(1);anoSel=String(ref.getFul
 $('filtroCli').onchange=()=>render();
 $('balTipo').onchange=()=>render();
 $('enviarDiarias').onclick=e=>{e.stopPropagation();document.querySelectorAll('.menu-env.open').forEach(x=>{if(x.id!=='envGrupoWrap')x.classList.remove('open')});$('envGrupoWrap').classList.toggle('open')};
-$('envGrupoWpp').onclick=()=>{$('envGrupoWrap').classList.remove('open');const txt=reciboTextoGrupo();if(!txt){mostrarToast('Nenhuma diária A receber nesse filtro.');return}copiar(txt)};
+$('envGrupoWpp').onclick=()=>{$('envGrupoWrap').classList.remove('open');const txt=reciboTextoGrupo();if(!txt){mostrarToast('Nenhuma diária realizada, confirmada e a receber nesse filtro.');return}copiar(txt)};
 $('envGrupoPdf').onclick=()=>{$('envGrupoWrap').classList.remove('open');const html=reciboHTMLGrupo();imprimirHTML(html)};
 document.addEventListener('click',()=>{document.querySelectorAll('.menu-env.open').forEach(x=>x.classList.remove('open'))});
-const faixa=d=>{if(!d.ini||!d.fim)return null;const s=mi(d.ini);let f=mi(d.fim);if(f<=s)f+=1440;return[s,f]};
+const faixa=d=>{if(!d.ini||!d.fim)return null;const dia=Date.parse(d.data+'T00:00:00Z')/60000,s=dia+mi(d.ini);let f=dia+mi(d.fim);if(f<=s)f+=1440;return[s,f]};
+const conflito=(d,ignorar)=>{const a=faixa(d);return a&&Object.entries(itens).find(([id,x])=>{const f=id!==ignorar&&faixa(x);return f&&a[0]<f[1]&&f[0]<a[1]})};
 $('f').onsubmit=e=>{e.preventDefault();
 const base={cli:$('cli').value.trim(),ini:$('ini').value,fim:$('fim').value,val:+$('val').value,jor:+$('jor').value,vh:+$('vh').value,pago:!!$('pago').value,pre:!$('conf').value};
 if(!isFinite(base.val)||base.val<0){$('aviso').textContent='Valor da diária inválido.';return}
 const nEdit=!!edit;const rep=nEdit?1:Math.max(1,Math.min(60,+$('rep').value||1));
 const datas=nEdit?[$('data').value]:Array.from({length:rep},(_,i)=>addDays($('data').value,i));
-const fa0=faixa(base);const chave=JSON.stringify({...base,datas});
-if(fa0&&conf!==chave){const conflitos=[];for(const dt of datas){const c=Object.entries(itens).find(([id,x])=>id!==edit&&x.data===dt&&(f=>f&&fa0[0]<f[1]&&f[0]<fa0[1])(faixa(x)));if(c)conflitos.push(`${br(dt)} (${c[1].cli})`)}
+const chave=JSON.stringify({...base,datas});
+if(conf!==chave){const conflitos=[];for(const dt of datas){const c=conflito({...base,data:dt},edit);if(c)conflitos.push(`${br(dt)} (${c[1].cli})`)}
 if(conflitos.length){conf=chave;$('aviso').textContent=`Conflito em ${conflitos.length} dia(s): ${conflitos.join(', ')}. Toque em salvar de novo para confirmar.`;$('aviso').scrollIntoView({block:'center'});return}}
 $('salvar').disabled=true;let ok=true;
 if(nEdit){ok=gravar(edit,{...base,data:datas[0]})}
@@ -541,7 +559,15 @@ function salvarArq(filename,data){const blob=new Blob([data],{type:filename.ends
 $('bjson').onclick=()=>{salvarArq('minhas-diarias-backup.json',JSON.stringify({versao:'2.1-local',itens},null,1));try{localStorage.setItem(KEY_LAST_EXPORT,String(Date.now()))}catch(e){}updateBackupBanner()};
 $('bcsv').onclick=()=>{const q=s=>'"'+String(s).replace(/"/g,'""')+'"',n=v=>String(v).replace('.',',');const rows=[['Data','Cliente','Entrada','Saída','Horas','Diária','Horas extras','Valor hora extra','Total','Situação'].join(';')];for(const d of ord())rows.push([br(d.data),q(d.cli),d.ini,d.fim,n(horas(d)),n(d.val),n(extras(d)),n(d.vh||0),n(valor(d)),d.pago?'Pago':'A receber'].join(';'));salvarArq('minhas-diarias.csv','\uFEFF'+rows.join('\r\n'))};
 $('bimp').onclick=()=>$('imp').click();
-$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text()),it=j.itens||j;let n=0;for(const[id,d]of Object.entries(it)){if(/^[\w-]{1,60}$/.test(id)&&d&&/^\d{4}-\d{2}-\d{2}$/.test(d.data)&&typeof d.cli==='string'&&isFinite(d.val)&&gravar(id,{data:d.data,cli:d.cli,ini:d.ini||'',fim:d.fim||'',val:+d.val,jor:+d.jor||0,vh:+d.vh||0,pago:!!d.pago,pre:!!d.pre}))n++}$('aviso').textContent=`${n} diária(s) importada(s).`}catch(x){$('aviso').textContent='Arquivo inválido.'}};
+$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
+  const j=JSON.parse(await f.text()),novos={};
+  for(const[id,d]of Object.entries(j.itens||j)){const n=normalizar(d);if(n&&/^[\w-]{1,60}$/.test(id))novos[id]=n}
+  const rep=Object.keys(novos).filter(id=>itens[id]&&JSON.stringify(itens[id])!==JSON.stringify(novos[id]));
+  if(rep.length&&!confirm(`${rep.length} diária(s) já existem com dados diferentes. OK substitui pelas do arquivo; Cancelar mantém as atuais.`))for(const id of rep)delete novos[id];
+  const ant=itens;itens={...itens,...novos};
+  if(!local()){itens=ant;return}
+  render();$('aviso').textContent=`${Object.keys(novos).length} diária(s) importada(s).`
+}catch(x){$('aviso').textContent='Arquivo inválido.'}};
 
 // ---- PWA ----
 if ('serviceWorker' in navigator) {
