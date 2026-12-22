@@ -231,7 +231,7 @@ Enviar Diárias
 <ul>
 <li><b>Calendário</b> → Verde: livre. Amarelo: a confirmar. Vermelho: confirmado. Sublinhado: dia ocupado. Toque em um dia livre para agendar, ou em um ocupado para editar o evento.</li>
 <li><b>Enviar</b> → recibo só daquela diária (WhatsApp ou PDF); aparece quando está confirmada e a data já chegou</li>
-<li><b>Enviar Diárias</b> → recibo das diárias já realizadas, confirmadas e "A receber" do cliente filtrado</li>
+<li><b>Enviar Diárias</b> → recibo das diárias já realizadas, confirmadas e "A receber" do cliente filtrado, de todos os meses</li>
 <li><b>Duplicar +1</b> → cria outra diária (mesmo dia, +1 dia ou outra data), sem vínculo com a original</li>
 <li><b>Marcar como pago</b> → só controle seu; não altera o valor</li>
 <li><b>Confirmar</b> → muda de "A confirmar" para "Confirmado"</li>
@@ -331,7 +331,7 @@ $('backupDismissBtn').onclick=()=>{$('backupBanner').style.display='none';try{lo
 $('backupNowBtn').onclick=()=>$('bjson').click();
 
 function reciboTextoDiaria(id){const d=itens[id];if(!d)return'';const h=horas(d),x=extras(d);let s=`📋 Diária — ${d.cli}\n`;s+=`Data: ${br(d.data)}\n`;if(d.ini||d.fim)s+=`Horário: ${d.ini||''}${d.ini&&d.fim?'–':''}${d.fim||''}\n`;if(h)s+=`Horas: ${h.toLocaleString('pt-BR',{maximumFractionDigits:1})}h\n`;s+=`Diária: ${RR(d.val)}\n`;if(x)s+=`Horas extras: ${x.toLocaleString('pt-BR',{maximumFractionDigits:2})}h (${RR(x*(d.vh||0))})\n`;s+=`Total: ${RR(valor(d))}\n`;s+=`Situação: ${d.pago?'Pago':'A receber'}`;return s}
-function reciboTextoGrupo(){const cli=$('filtroCli').value;const mesN=ref.getMonth()+1;let lst=Object.entries(itens).filter(([,d])=>d.data.startsWith(anoSel)&&!d.pago&&!d.pre&&d.data<=hojeISO()&&(!cli||d.cli===cli));if(!tudo)lst=lst.filter(([,d])=>+d.data.slice(5,7)===mesN);lst.sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));if(!lst.length)return'';
+function reciboTextoGrupo(){const cli=$('filtroCli').value;const mesN=ref.getMonth()+1;let lst=Object.entries(itens).filter(([,d])=>!d.pago&&!d.pre&&d.data<=hojeISO()&&(!cli||d.cli===cli));lst.sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));if(!lst.length)return'';
 let tot=0;const L=[`📋 Diárias — ${cli||'Todos'}`,''];for(const[,d]of lst){const h=horas(d),x=extras(d);let s=`${br(d.data)} · ${d.cli}`;if(d.ini&&d.fim)s+=` · ${d.ini}–${d.fim} (${h.toLocaleString('pt-BR',{maximumFractionDigits:1})}h)`;s+=` · ${RR(d.val)}`;if(x)s+=` + ${x.toLocaleString('pt-BR',{maximumFractionDigits:2})}h extra (${RR(x*(d.vh||0))})`;L.push(s);tot+=valor(d)}L.push('',`Total: ${RR(tot)}`,`A receber: ${RR(tot)}`);return L.join('\n')}
 
 function reciboHTMLDiaria(id){
@@ -367,11 +367,12 @@ function reciboHTMLDiaria(id){
   </div>`;
 }
 
+function motivoVazio(){const cli=$('filtroCli').value,l=Object.values(itens).filter(d=>!cli||d.cli===cli),pg=l.filter(d=>d.pago).length,pre=l.filter(d=>!d.pago&&d.pre).length,fut=l.filter(d=>!d.pago&&!d.pre&&d.data>hojeISO()).length;return `Nada para cobrar${cli?' de '+cli:''}. A confirmar: ${pre}. Futuras: ${fut}. Já pagas: ${pg}.`}
 function reciboHTMLGrupo(){
   const cli=$('filtroCli').value;
   const mesN=ref.getMonth()+1;
-  let lst=Object.entries(itens).filter(([,d])=>d.data.startsWith(anoSel)&&!d.pago&&!d.pre&&d.data<=hojeISO()&&(!cli||d.cli===cli));
-  if(!tudo)lst=lst.filter(([,d])=>+d.data.slice(5,7)===mesN);
+  let lst=Object.entries(itens).filter(([,d])=>!d.pago&&!d.pre&&d.data<=hojeISO()&&(!cli||d.cli===cli));
+
   lst.sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));
   let tot=0;
   const rows=lst.map(([,d])=>{
@@ -535,8 +536,8 @@ $('hojeBtn').onclick=()=>{ref=new Date();ref.setDate(1);anoSel=String(ref.getFul
 $('filtroCli').onchange=()=>render();
 $('balTipo').onchange=()=>render();
 $('enviarDiarias').onclick=e=>{e.stopPropagation();document.querySelectorAll('.menu-env.open').forEach(x=>{if(x.id!=='envGrupoWrap')x.classList.remove('open')});$('envGrupoWrap').classList.toggle('open')};
-$('envGrupoWpp').onclick=()=>{$('envGrupoWrap').classList.remove('open');const txt=reciboTextoGrupo();if(!txt){mostrarToast('Nenhuma diária realizada, confirmada e a receber nesse filtro.');return}copiar(txt)};
-$('envGrupoPdf').onclick=()=>{$('envGrupoWrap').classList.remove('open');const html=reciboHTMLGrupo();imprimirHTML(html)};
+$('envGrupoWpp').onclick=()=>{$('envGrupoWrap').classList.remove('open');const txt=reciboTextoGrupo();if(!txt){mostrarToast(motivoVazio());return}copiar(txt)};
+$('envGrupoPdf').onclick=()=>{$('envGrupoWrap').classList.remove('open');if(!reciboTextoGrupo()){mostrarToast(motivoVazio());return}imprimirHTML(reciboHTMLGrupo())};
 document.addEventListener('click',()=>{document.querySelectorAll('.menu-env.open').forEach(x=>x.classList.remove('open'))});
 const faixa=d=>{if(!d.ini||!d.fim)return null;const dia=Date.parse(d.data+'T00:00:00Z')/60000,s=dia+mi(d.ini);let f=dia+mi(d.fim);if(f<=s)f+=1440;return[s,f]};
 const conflito=(d,ignorar)=>{const a=faixa(d);return a&&Object.entries(itens).find(([id,x])=>{const f=id!==ignorar&&faixa(x);return f&&a[0]<f[1]&&f[0]<a[1]})};
