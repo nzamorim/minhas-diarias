@@ -457,10 +457,10 @@ const anos=[...new Set([String(a0),String(a0+1),anoSel,...todos.map(([,d])=>d.da
 $('ano').replaceChildren(...anos.map(a=>new Option(a,a,false,a===anoSel)));
 const doAno=todos.filter(([,d])=>d.data.startsWith(anoSel)).sort((a,b)=>(a[1].data+a[1].ini).localeCompare(b[1].data+b[1].ini));
 const soma=l=>l.reduce((s,[,d])=>s+valor(d),0),hj=hojeISO();
-const rec=soma(doAno.filter(([,d])=>d.pago)),tot=soma(doAno),real=soma(doAno.filter(([,d])=>!d.pre&&d.data<=hj));
-$('total').textContent=R(tot);
+const rec=soma(doAno.filter(([,d])=>d.pago)),tot=soma(doAno),aRec=soma(doAno.filter(([,d])=>!d.pago&&!d.pre&&d.data<=hj)),agend=doAno.filter(([,d])=>!d.pago&&(d.pre||d.data>hj)).length;
+$('total').textContent=R(rec);
 $('olho').innerHTML=oculto?EYEOFF:EYE;$('olho').setAttribute('aria-pressed',oculto);$('olho').setAttribute('aria-label',oculto?'Mostrar valores':'Ocultar valores');
-$('resumo').replaceChildren(...[['Já realizado',real],['Agendado',tot-real],['Recebido',rec,'g'],['A receber',tot-rec,'a']].map(([t,v,c])=>{const s=el('div',null,'stat '+(c||''));s.append(el('span',t,'k'),el('b',R(v)));return s}));
+$('resumo').replaceChildren(...[['A receber',R(aRec),'a'],['Agendados',`${agend} ${agend===1?'evento':'eventos'}`,'cnt-ag']].map(([t,v,c])=>{const s=el('div',null,'stat '+c);s.append(el('span',t,'k'),el('b',v));return s}));
 $('totAno').replaceChildren(`Total em ${anoSel}: `,el('b',R(tot)));$('cntAno').textContent=`${doAno.length} diária(s) em ${anoSel}`;
 const clientes=[...new Set(Object.values(itens).map(d=>d.cli))].sort();
 $('clientesDL').replaceChildren(...clientes.map(c=>new Option(c)));
