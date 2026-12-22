@@ -118,6 +118,19 @@ details.legenda ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
   #cal button{padding:14px 0;font-size:1.05rem}
 }
 
+#reciboBox{position:fixed;inset:0;z-index:2000;overflow:auto;background:#fff;color:#000;padding:24px}
+#reciboBox .bar{display:flex;justify-content:center;gap:8px;margin-bottom:16px}
+#reciboBox .bar button{background:#0e6b63;color:#fff;border:0}
+#reciboBox table{background:#fff;border-collapse:collapse;border-radius:0;overflow:visible;font-size:12px}
+#reciboBox th,#reciboBox td{border:1px solid #888;background:#fff;color:#000;padding:6px 8px}
+@media print{
+  :root{color-scheme:light;padding:0}
+  body{background:#fff;min-height:0}
+  body:has(>#reciboBox)>*:not(#reciboBox){display:none !important}
+  #reciboBox{position:static;overflow:visible;padding:0}
+  #reciboBox .no-print{display:none}
+}
+
 /* Polimento: transições suaves */
 button, input, select, li, .card, form, table {
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background-color .15s ease;
@@ -180,7 +193,6 @@ button:active, .p:active, #installBtn:active, #cal button:active, .ac button:act
 <label>Carga horária (h)<input type="number" id="jor" min="0" max="24" step="0.5" inputmode="decimal"></label>
 <label>Valor da hora extra (R$)<input type="number" id="vh" min="0" step="0.01" inputmode="decimal"></label>
 <label>Agendamento<select id="conf"><option value="1">Confirmado</option><option value="">A confirmar</option></select></label>
-<label>Pagamento<select id="pago"><option value="">A receber</option><option value="1">Pago</option></select></label>
 <button class="p w" id="salvar">Adicionar diária</button>
 <button type="button" class="w" id="cancel" hidden>Cancelar edição</button>
 </form>
@@ -316,15 +328,15 @@ function showUndo(){const t=$('undoToast');t.style.display='flex';clearTimeout(u
 function undoDelete(){if(!undoData)return;itens[undoData.id]=undoData.data;undoData=null;clearTimeout(undoTimer);$('undoToast').style.display='none';local();render();$('aviso').textContent='Diária restaurada.';setTimeout(()=>{if($('aviso').textContent==='Diária restaurada.')$('aviso').textContent=''},2000)}
 $('undoBtn').onclick=undoDelete;
 
-function editar(id){const d=itens[id];if(!d)return;edit=id;for(const k of['data','cli','ini','fim','val','jor','vh'])$(k).value=d[k]??'';$('pago').value=d.pago?'1':'';$('conf').value=d.pre?'':'1';$('labData').classList.add('w');$('labRep').hidden=true;$('salvar').textContent='Salvar alterações';$('cancel').hidden=false;$('f').scrollIntoView()}
+function editar(id){const d=itens[id];if(!d)return;edit=id;for(const k of['data','cli','ini','fim','val','jor','vh'])$(k).value=d[k]??'';$('conf').value=d.pre?'':'1';$('labData').classList.add('w');$('labRep').hidden=true;$('salvar').textContent='Salvar alterações';$('cancel').hidden=false;$('f').scrollIntoView()}
 function limpar(){edit=null;conf=null;$('f').reset();$('labData').classList.remove('w');$('labRep').hidden=false;$('salvar').textContent='Adicionar diária';$('cancel').hidden=true;try{localStorage.removeItem(KEY_DRAFT)}catch(e){}}
 $('cancel').onclick=limpar;
 $('rep').oninput=()=>{if(edit)return;const n=Math.max(1,Math.min(60,+$('rep').value||1));$('salvar').textContent=n>1?`Adicionar ${n} diárias`:'Adicionar diária'};
 $('ano').onchange=e=>{anoSel=e.target.value;ref.setFullYear(+anoSel);render()};
 
-function saveDraft(){if(edit)return;const d={data:$('data').value,cli:$('cli').value,ini:$('ini').value,fim:$('fim').value,val:$('val').value,jor:$('jor').value,vh:$('vh').value,rep:$('rep').value,conf:$('conf').value,pago:$('pago').value};if(d.cli||d.val||d.data){try{localStorage.setItem(KEY_DRAFT,JSON.stringify(d))}catch(e){}}}
+function saveDraft(){if(edit)return;const d={data:$('data').value,cli:$('cli').value,ini:$('ini').value,fim:$('fim').value,val:$('val').value,jor:$('jor').value,vh:$('vh').value,rep:$('rep').value,conf:$('conf').value};if(d.cli||d.val||d.data){try{localStorage.setItem(KEY_DRAFT,JSON.stringify(d))}catch(e){}}}
 function loadDraft(){try{const d=JSON.parse(localStorage.getItem(KEY_DRAFT));if(!d)return;for(const[k,v]of Object.entries(d)){if($(k))$(k).value=v}const n=Math.max(1,Math.min(60,+$('rep').value||1));if(n>1)$('salvar').textContent=`Adicionar ${n} diárias`}catch(e){}}
-for(const id of['data','cli','ini','fim','val','jor','vh','rep','conf','pago']){const el=$(id);el.addEventListener('input',saveDraft);el.addEventListener('change',saveDraft)}
+for(const id of['data','cli','ini','fim','val','jor','vh','rep','conf']){const el=$(id);el.addEventListener('input',saveDraft);el.addEventListener('change',saveDraft)}
 
 function updateBackupBanner(){const hasItems=Object.keys(itens).length>0;const last=+localStorage.getItem(KEY_LAST_EXPORT)||0;const dismissed=+localStorage.getItem(KEY_DISMISS)||0;const days=last?Math.floor((Date.now()-last)/(1000*60*60*24)):0;const dismissedToday=dismissed>Date.now()-24*60*60*1000;const shouldShow=hasItems&&(!last||days>=7)&&!dismissedToday;$('backupBanner').style.display=shouldShow?'block':'none';if(shouldShow){$('backupMsg').textContent=!last?'Você nunca exportou um backup em JSON.':'Faz '+days+' dias desde o último backup em JSON.'}}
 $('backupDismissBtn').onclick=()=>{$('backupBanner').style.display='none';try{localStorage.setItem(KEY_DISMISS,String(Date.now()))}catch(e){}};
@@ -410,34 +422,12 @@ function reciboHTMLGrupo(){
 }
 
 function imprimirHTML(html){
-  const w=window.open('','_blank');
-  if(!w){$('aviso').textContent='Bloqueado pelo navegador. Permita pop-ups.';return}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Recibo</title>
-  <style>
-    @page { size: A4; margin: 14mm; }
-    body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#000;padding:24px;margin:0}
-    .bar{display:flex;justify-content:center;gap:8px;margin-bottom:16px}
-    .bar button{font:inherit;font-size:14px;font-weight:700;padding:10px 18px;border-radius:10px;border:0;background:#0e6b63;color:#fff;cursor:pointer}
-    .bar button.close{background:#eef2f1;color:#14262b;border:1px solid #cdd9d8}
-    h1{margin:0 0 6px;font-size:22px;font-weight:700;text-align:center}
-    p{margin:0 0 16px;font-size:14px;text-align:center;font-weight:600}
-    table{width:100%;border-collapse:collapse;font-size:12px}
-    th,td{border:1px solid #888;padding:6px 8px;text-align:right}
-    th{background:#eee;font-weight:700}
-    td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
-    tr.tot-row th, tr.tot-row td{background:#f5f5f5;font-weight:700;font-size:13px;border-top:2px solid #333}
-    @media print{
-      body{padding:0}
-      .no-print{display:none !important}
-    }
-  </style></head><body>
-  <div class="bar no-print">
-    <button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
-    <button class="close" onclick="window.close()">Fechar</button>
-  </div>
-  ${html}
-  </body></html>`);
-  w.document.close();
+  if($('reciboBox'))$('reciboBox').remove();
+  const box=el('div');box.id='reciboBox';
+  box.innerHTML='<div class="bar no-print"><button type="button" id="reciboImp">🖨️ Imprimir / Salvar PDF</button><button type="button" id="reciboFechar">Fechar</button></div>'+html;
+  document.body.appendChild(box);
+  $('reciboImp').onclick=()=>window.print();
+  $('reciboFechar').onclick=()=>box.remove();
 }
 
 function mostrarToast(msg){const t=$('toastCopy');t.textContent=msg;t.style.display='block';clearTimeout(mostrarToast._t);mostrarToast._t=setTimeout(()=>{t.style.display='none'},3000)}
@@ -499,20 +489,21 @@ li.append(ac);return li}));
 if(!lst.length){const msg=filtro?'Nenhuma diária para esse cliente.':(tudo?'Nenhuma diária neste ano.':'Nenhuma diária neste mês.');$('lista').append(el('li',msg,'mut'))}
 const linha=(c,t='td',cl)=>{const r=el('tr');r.append(...c.map((x,i)=>el(t,x,cl&&cl[i]||'')));return r};
 const tipo=$('balTipo').value;
+const pend=d=>!d.pago&&!d.pre&&d.data<=hj;
 const mesNBal=ref.getMonth()+1;
 if(tipo==='cliente'){
-const byCli={};for(const[,d]of doAno){if(!byCli[d.cli])byCli[d.cli]={dias:0,pago:0,total:0};byCli[d.cli].dias++;const v=valor(d);byCli[d.cli].total+=v;if(d.pago)byCli[d.cli].pago+=v}
+const byCli={};for(const[,d]of doAno){if(!byCli[d.cli])byCli[d.cli]={dias:0,pago:0,arec:0,total:0};byCli[d.cli].dias++;const v=valor(d);byCli[d.cli].total+=v;if(d.pago)byCli[d.cli].pago+=v;if(pend(d))byCli[d.cli].arec+=v}
 const sorted=Object.entries(byCli).sort((a,b)=>b[1].total-a[1].total);
-$('bal').replaceChildren(linha(['Cliente','Dias','Recebido','A receber','Total'],'th'),...sorted.map(([cli,s])=>linha([cli,s.dias,N(s.pago),N(s.total-s.pago),N(s.total)],'td',['','','g'])),linha(['Ano',doAno.length,N(rec),N(tot-rec),N(tot)],'th'));
+$('bal').replaceChildren(linha(['Cliente','Dias','Recebido','A receber','Total'],'th'),...sorted.map(([cli,s])=>linha([cli,s.dias,N(s.pago),N(s.arec),N(s.total)],'td',['','','g'])),linha(['Ano',doAno.length,N(rec),N(soma(doAno.filter(([,d])=>pend(d)))),N(tot)],'th'));
 }else if(tipo==='cliente-mes'){
 const doMes=doAno.filter(([,d])=>+d.data.slice(5,7)===mesNBal);
-const byCli={};for(const[,d]of doMes){if(!byCli[d.cli])byCli[d.cli]={dias:0,pago:0,total:0};byCli[d.cli].dias++;const v=valor(d);byCli[d.cli].total+=v;if(d.pago)byCli[d.cli].pago+=v}
+const byCli={};for(const[,d]of doMes){if(!byCli[d.cli])byCli[d.cli]={dias:0,pago:0,arec:0,total:0};byCli[d.cli].dias++;const v=valor(d);byCli[d.cli].total+=v;if(d.pago)byCli[d.cli].pago+=v;if(pend(d))byCli[d.cli].arec+=v}
 const sorted=Object.entries(byCli).sort((a,b)=>b[1].total-a[1].total);
 const recM=soma(doMes.filter(([,d])=>d.pago)),totM=soma(doMes);
-$('bal').replaceChildren(linha([`Cliente — ${M[mesNBal-1]}/${anoSel}`,'Dias','Recebido','A receber','Total'],'th'),...sorted.map(([cli,s])=>linha([cli,s.dias,N(s.pago),N(s.total-s.pago),N(s.total)],'td',['','','g'])),linha(['Mês',doMes.length,N(recM),N(totM-recM),N(totM)],'th'));
+$('bal').replaceChildren(linha([`Cliente — ${M[mesNBal-1]}/${anoSel}`,'Dias','Recebido','A receber','Total'],'th'),...sorted.map(([cli,s])=>linha([cli,s.dias,N(s.pago),N(s.arec),N(s.total)],'td',['','','g'])),linha(['Mês',doMes.length,N(recM),N(soma(doMes.filter(([,d])=>pend(d)))),N(totM)],'th'));
 }else{
-const mesesL=M.map((m,i)=>{const l=doAno.filter(([,d])=>+d.data.slice(5,7)===i+1),r=soma(l.filter(([,d])=>d.pago)),t=soma(l);return linha([m.slice(0,3),l.length,N(r),N(t-r),N(t)],'td',['','','g'])});
-$('bal').replaceChildren(linha(['Mês','Dias','Recebido','A receber','Total'],'th'),...mesesL,linha(['Ano',doAno.length,N(rec),N(tot-rec),N(tot)],'th'));
+const mesesL=M.map((m,i)=>{const l=doAno.filter(([,d])=>+d.data.slice(5,7)===i+1),r=soma(l.filter(([,d])=>d.pago)),t=soma(l),a=soma(l.filter(([,d])=>pend(d)));return linha([m.slice(0,3),l.length,N(r),N(a),N(t)],'td',['','','g'])});
+$('bal').replaceChildren(linha(['Mês','Dias','Recebido','A receber','Total'],'th'),...mesesL,linha(['Ano',doAno.length,N(rec),N(soma(doAno.filter(([,d])=>pend(d)))),N(tot)],'th'));
 }
 updateBackupBanner();
 }
@@ -542,7 +533,7 @@ document.addEventListener('click',()=>{document.querySelectorAll('.menu-env.open
 const faixa=d=>{if(!d.ini||!d.fim)return null;const dia=Date.parse(d.data+'T00:00:00Z')/60000,s=dia+mi(d.ini);let f=dia+mi(d.fim);if(f<=s)f+=1440;return[s,f]};
 const conflito=(d,ignorar)=>{const a=faixa(d);return a&&Object.entries(itens).find(([id,x])=>{const f=id!==ignorar&&faixa(x);return f&&a[0]<f[1]&&f[0]<a[1]})};
 $('f').onsubmit=e=>{e.preventDefault();
-const base={cli:$('cli').value.trim(),ini:$('ini').value,fim:$('fim').value,val:+$('val').value,jor:+$('jor').value,vh:+$('vh').value,pago:!!$('pago').value,pre:!$('conf').value};
+const base={cli:$('cli').value.trim(),ini:$('ini').value,fim:$('fim').value,val:+$('val').value,jor:+$('jor').value,vh:+$('vh').value,pago:!!(edit&&itens[edit]&&itens[edit].pago),pre:!$('conf').value};
 if(!isFinite(base.val)||base.val<0){$('aviso').textContent='Valor da diária inválido.';return}
 const nEdit=!!edit;const rep=nEdit?1:Math.max(1,Math.min(60,+$('rep').value||1));
 const datas=nEdit?[$('data').value]:Array.from({length:rep},(_,i)=>addDays($('data').value,i));
