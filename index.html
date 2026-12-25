@@ -90,7 +90,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .banner button{font-size:.82rem;padding:6px 10px;border-radius:8px;background:var(--card);border:1px solid var(--warn);color:var(--warntx);font-weight:600}
 #undoToast{position:fixed;bottom:max(24px,env(safe-area-inset-bottom,24px));left:50%;transform:translateX(-50%);background:#14262b;color:#fff;padding:12px 16px;border-radius:99px;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;gap:12px;align-items:center;z-index:1000;font-size:.9rem}
 #undoToast button{background:transparent;border:0;color:#5fc9bb;font-weight:700;padding:0;cursor:pointer;width:auto;font-size:.9rem}
-#installBtn{position:fixed;bottom:max(24px,env(safe-area-inset-bottom,24px));right:16px;z-index:999;background:var(--ac);color:var(--on);border:0;border-radius:99px;padding:12px 18px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer;width:auto}
+#installBtn{position:fixed;bottom:calc(max(24px,env(safe-area-inset-bottom,24px)) + 120px);right:16px;z-index:999;background:var(--ac);color:var(--on);border:0;border-radius:99px;padding:12px 18px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer;width:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .card-top-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .card-date{font-size:.78rem;color:var(--mut);white-space:nowrap}
@@ -602,6 +602,23 @@ installBtn.addEventListener('click', async () => {
 window.addEventListener('appinstalled', () => {
   installBtn.hidden = true;
 });
+// ---- arrastar o botão instalar ----
+(function(){
+  const b=installBtn;
+  let sx=0,sy=0,ox=0,oy=0,arrastando=false,moveu=false;
+  const pos=()=>{try{return JSON.parse(localStorage.getItem('installBtn-pos')||'null')}catch(e){return null}};
+  const salvarPos=(x,y)=>{try{localStorage.setItem('installBtn-pos',JSON.stringify({x,y}))}catch(e){}};
+  const aplicar=(x,y)=>{b.style.left=x+'px';b.style.top=y+'px';b.style.right='auto';b.style.bottom='auto'};
+  const p=pos();if(p)aplicar(p.x,p.y);
+  const start=e=>{const t=e.touches?e.touches[0]:e;sx=t.clientX;sy=t.clientY;const r=b.getBoundingClientRect();ox=r.left;oy=r.top;arrastando=true;moveu=false;e.preventDefault()};
+  const move=e=>{if(!arrastando)return;const t=e.touches?e.touches[0]:e;let x=ox+(t.clientX-sx),y=oy+(t.clientY-sy);if(Math.abs(x-ox)>3||Math.abs(y-oy)>3)moveu=true;x=Math.max(0,Math.min(innerWidth-b.offsetWidth,x));y=Math.max(0,Math.min(innerHeight-b.offsetHeight,y));aplicar(x,y)};
+  const end=()=>{if(!arrastando)return;arrastando=false;const r=b.getBoundingClientRect();salvarPos(r.left,r.top)};
+  b.addEventListener('pointerdown',start);
+  window.addEventListener('pointermove',move);
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',end);
+  b.addEventListener('click',e=>{if(moveu){e.stopImmediatePropagation();e.preventDefault();moveu=false}},true);
+})();
 // ---- fim PWA ----
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
